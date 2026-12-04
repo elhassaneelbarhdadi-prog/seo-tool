@@ -388,30 +388,13 @@ WHERE id=?
 
                                 metadata: {
 
-                                    userId:
-                                        String(
-                                            userId
-                                        ),
+                                    userId: String(userId),
 
                                     plan
 
-                                },
-
-                                trial_period_days:
-
-                                    user
-                                        .subscription_status
-
-                                        ?
-
-                                        undefined
-
-                                        :
-
-                                        3
+                                }
 
                             },
-
                             success_url:
 
                                 `${process.env.FRONT_URL}/success?success=true`,

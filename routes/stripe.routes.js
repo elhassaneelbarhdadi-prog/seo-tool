@@ -300,8 +300,7 @@ router.post(
                         metadata: {
                             userId: String(userId),
                             plan
-                        },
-                        trial_period_days: 3
+                        }
                     },
 
                     success_url:

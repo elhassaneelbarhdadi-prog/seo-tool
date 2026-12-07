@@ -6,7 +6,7 @@
             "destination": "https://seo-tool-api-lo6k.onrender.com/sitemap.xml"
         },
         {
-            "source": "/(.*)",
+            "source": "/((?!sitemap\\.xml).*)",
             "destination": "/index.html"
         }
     ]

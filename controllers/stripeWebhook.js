@@ -1,3 +1,4 @@
+
 import Stripe from "stripe";
 import db from "../config/database.js";
 
@@ -31,11 +32,11 @@ const isEventProcessed =
         const existing =
             await db.get(
                 `
-SELECT id
-FROM stripe_events
-WHERE event_id=?
-LIMIT 1
-`,
+                SELECT id
+                FROM stripe_events
+                WHERE event_id = ?
+                LIMIT 1
+                `,
                 [eventId]
             );
 
@@ -47,15 +48,15 @@ const saveEvent =
 
         await db.run(
             `
-INSERT INTO stripe_events(
-event_id,
-created_at
-)
-VALUES(
-?,
-datetime('now')
-)
-`,
+            INSERT INTO stripe_events (
+                event_id,
+                created_at
+            )
+            VALUES (
+                ?,
+                datetime('now')
+            )
+            `,
             [eventId]
         );
     };
@@ -67,25 +68,19 @@ datetime('now')
 const getPlanFromPrice =
     (priceId) => {
 
-        if (
-            [
-                process.env.STRIPE_PRICE_PRO_MONTHLY,
-                process.env.STRIPE_PRICE_PRO_YEARLY
-            ].includes(priceId)
-        ) {
+        const proPrices = [
+            process.env.STRIPE_PRICE_PRO_MONTHLY,
+            process.env.STRIPE_PRICE_PRO_YEARLY
+        ].filter(Boolean);
+
+        if (proPrices.includes(priceId)) {
             return "PRO";
         }
 
-        if (
-            [
-                process.env.STRIPE_PRICE_BUSINESS_MONTHLY,
-                process.env.STRIPE_PRICE_BUSINESS_YEARLY
-            ].includes(priceId)
-        ) {
-            return "BUSINESS";
-        }
+        // Aucun ancien tarif BUSINESS n'est accepté.
+        // Un tarif inconnu ne doit jamais attribuer un plan.
 
-        return "FREE";
+        return null;
     };
 
 /* ========================= */
@@ -96,13 +91,17 @@ export const stripeWebhook =
     async (req, res) => {
 
         console.log("🔥 WEBHOOK RECEIVED");
-        console.log("🔥🔥🔥 WEBHOOK HIT");
         console.log("🔥 URL:", req.originalUrl);
         console.log("🔥 METHOD:", req.method);
+
         const sig =
             req.headers["stripe-signature"];
 
         let event;
+
+        /* ========================= */
+        /* VERIFY SIGNATURE */
+        /* ========================= */
 
         try {
 
@@ -110,8 +109,7 @@ export const stripeWebhook =
                 stripe.webhooks.constructEvent(
                     req.body,
                     sig,
-                    process.env
-                        .STRIPE_WEBHOOK_SECRET
+                    process.env.STRIPE_WEBHOOK_SECRET
                 );
 
             console.log(
@@ -138,12 +136,18 @@ export const stripeWebhook =
                 );
         }
 
+        /* ========================= */
+        /* PROCESS EVENT */
+        /* ========================= */
+
         try {
 
+            /* ========================= */
+            /* IDEMPOTENCY CHECK */
+            /* ========================= */
+
             if (
-                await isEventProcessed(
-                    event.id
-                )
+                await isEventProcessed(event.id)
             ) {
 
                 console.log(
@@ -156,46 +160,29 @@ export const stripeWebhook =
                 });
             }
 
+            /* ========================= */
+            /* EVENTS */
+            /* ========================= */
+
             switch (event.type) {
+
+                /* ========================= */
+                /* CHECKOUT COMPLETED */
+                /* ========================= */
 
                 case "checkout.session.completed": {
 
                     const session =
                         event.data.object;
-                    console.log(
-                        "🔥 FULL SESSION:",
-                        JSON.stringify(session, null, 2)
-                    );
-                    console.log(
-                        "🔥 SESSION METADATA:",
-                        session.metadata
-                    );
 
                     console.log(
-                        "🔥 USER ID:",
-                        session.metadata?.userId
-                    );
-                    console.log(
-                        "🔥 CHECKOUT COMPLETED"
-                    );
-
-                    console.log(
-                        "🔥 SESSION ID:",
+                        "🔥 CHECKOUT COMPLETED:",
                         session.id
                     );
 
                     console.log(
                         "🔥 SESSION METADATA:",
-                        JSON.stringify(
-                            session.metadata,
-                            null,
-                            2
-                        )
-                    );
-
-                    console.log(
-                        "🔥 SESSION SUBSCRIPTION:",
-                        session.subscription
+                        session.metadata
                     );
 
                     const userId =
@@ -208,35 +195,39 @@ export const stripeWebhook =
 
                     if (!userId) {
 
-                        console.log(
+                        console.error(
                             "❌ USER ID MISSING"
                         );
 
                         break;
                     }
 
-                    if (
-                        !session.subscription
-                    ) {
+                    if (!session.subscription) {
 
-                        console.log(
+                        console.error(
                             "❌ SUBSCRIPTION MISSING"
                         );
 
                         break;
                     }
 
+                    /* ========================= */
+                    /* RETRIEVE SUBSCRIPTION */
+                    /* ========================= */
+
                     const subscription =
-                        await stripe
-                            .subscriptions
-                            .retrieve(
-                                session.subscription
-                            );
+                        await stripe.subscriptions.retrieve(
+                            session.subscription
+                        );
 
                     console.log(
                         "🔥 SUBSCRIPTION:",
                         subscription.id
                     );
+
+                    /* ========================= */
+                    /* PRICE ID */
+                    /* ========================= */
 
                     const priceId =
                         subscription
@@ -252,69 +243,95 @@ export const stripeWebhook =
 
                     if (!priceId) {
 
-                        console.log(
+                        console.error(
                             "❌ PRICE ID MISSING"
                         );
 
                         break;
                     }
 
+                    /* ========================= */
+                    /* DETECT PLAN */
+                    /* ========================= */
+
                     const plan =
-                        getPlanFromPrice(
-                            priceId
-                        );
+                        getPlanFromPrice(priceId);
 
                     console.log(
                         "🔥 PLAN DETECTED:",
                         plan
                     );
 
+                    // Sécurité : seul PRO est accepté.
+                    // Les anciens tarifs BUSINESS et les tarifs
+                    // inconnus ne peuvent pas modifier le compte.
+
+                    if (plan !== "PRO") {
+
+                        console.error(
+                            "❌ UNKNOWN OR UNAUTHORIZED STRIPE PRICE:",
+                            priceId
+                        );
+
+                        break;
+                    }
+
+                    /* ========================= */
+                    /* UPDATE USER */
+                    /* ========================= */
+
                     const result =
                         await db.run(
                             `
-UPDATE users
-SET
-plan=?,
-subscription_id=?,
-subscription_status='active'
-WHERE id=?
-`,
+                            UPDATE users
+                            SET
+                                plan = ?,
+                                subscription_id = ?,
+                                subscription_status = 'active'
+                            WHERE id = ?
+                            `,
                             [
                                 plan,
                                 subscription.id,
                                 userId
                             ]
                         );
+
                     console.log(
                         "🔥 UPDATE RESULT:",
                         result
                     );
 
+                    /* ========================= */
+                    /* VERIFY USER */
+                    /* ========================= */
+
                     const updatedUser =
                         await db.get(
                             `
-SELECT
-id,
-email,
-plan,
-subscription_status,
-subscription_id
-FROM users
-WHERE id=?
-`,
+                            SELECT
+                                id,
+                                email,
+                                plan,
+                                subscription_status,
+                                subscription_id
+                            FROM users
+                            WHERE id = ?
+                            `,
                             [userId]
                         );
 
                     console.log(
-                        "🔥 UPDATED USER:"
-                    );
-
-                    console.log(
+                        "🔥 UPDATED USER:",
                         updatedUser
                     );
 
                     break;
                 }
+
+                /* ========================= */
+                /* INVOICE PAID */
+                /* ========================= */
 
                 case "invoice.paid": {
 
@@ -328,16 +345,21 @@ WHERE id=?
 
                     await db.run(
                         `
-UPDATE users
-SET subscription_status='active'
-WHERE subscription_id=?
-`,
+                        UPDATE users
+                        SET subscription_status = 'active'
+                        WHERE subscription_id = ?
+                        `,
                         [
                             invoice.subscription
                         ]
                     );
+
                     break;
                 }
+
+                /* ========================= */
+                /* PAYMENT FAILED */
+                /* ========================= */
 
                 case "invoice.payment_failed": {
 
@@ -351,16 +373,21 @@ WHERE subscription_id=?
 
                     await db.run(
                         `
-UPDATE users
-SET subscription_status='past_due'
-WHERE subscription_id=?
-`,
+                        UPDATE users
+                        SET subscription_status = 'past_due'
+                        WHERE subscription_id = ?
+                        `,
                         [
                             invoice.subscription
                         ]
                     );
+
                     break;
                 }
+
+                /* ========================= */
+                /* SUBSCRIPTION DELETED */
+                /* ========================= */
 
                 case "customer.subscription.deleted": {
 
@@ -374,32 +401,35 @@ WHERE subscription_id=?
 
                     /*
                     IMPORTANT :
-                
-                    On conserve le plan PRO/BUSINESS
-                    afin que le client garde l'accès
-                    jusqu'à la fin de sa période payée.
-                
+
+                    On conserve le plan PRO.
+
                     On marque uniquement l'abonnement
                     comme annulé.
                     */
 
                     await db.run(
                         `
-UPDATE users
-SET
-subscription_status='cancelled'
-WHERE subscription_id=?
-`,
+                        UPDATE users
+                        SET subscription_status = 'cancelled'
+                        WHERE subscription_id = ?
+                        `,
                         [
                             subscription.id
                         ]
                     );
+
                     console.log(
                         "✅ Subscription cancelled but plan preserved"
                     );
 
                     break;
                 }
+
+                /* ========================= */
+                /* DEFAULT */
+                /* ========================= */
+
                 default:
 
                     console.log(
@@ -410,25 +440,30 @@ WHERE subscription_id=?
                     break;
             }
 
-            await saveEvent(
-                event.id
-            );
+            /* ========================= */
+            /* SAVE EVENT */
+            /* ========================= */
+
+            await saveEvent(event.id);
 
             console.log(
                 "✅ EVENT SAVED:",
                 event.id
             );
 
+            /* ========================= */
+            /* CLEAN OLD EVENTS */
+            /* ========================= */
+
             await db.run(
                 `
-DELETE
-FROM stripe_events
-WHERE created_at <
-datetime(
-'now',
-'-30 day'
-)
-`
+                DELETE
+                FROM stripe_events
+                WHERE created_at < datetime(
+                    'now',
+                    '-30 day'
+                )
+                `
             );
 
             return res.json({
@@ -451,8 +486,7 @@ datetime(
             return res
                 .status(500)
                 .json({
-                    error:
-                        "Webhook failed"
+                    error: "Webhook failed"
                 });
         }
     };

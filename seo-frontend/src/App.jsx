@@ -7,10 +7,13 @@ import {
   useParams,
   Link
 } from "react-router-dom";
-
+import Contact from "./pages/Contact";
 import { useEffect, useMemo } from "react";
 import FreeAnalyzer from "./pages/FreeAnalyzer";
 import ReferencerEntreprise from "./pages/ReferencerEntreprise";
+import Footer from "./components/Footer";
+import SEOManager from "./components/SEOManager";
+
 /* ========================= */
 /* LAYOUT */
 /* ========================= */
@@ -32,6 +35,7 @@ import BusinessProfile from "./pages/BusinessProfile";
 import LandingKeyword from "./pages/LandingKeyword";
 import AnnuairePage from "./pages/AnnuairePage";
 import ReferencementLocal from "./pages/ReferencementLocal";
+import ScrollToTop from "./components/ScrollToTop";
 /* ========================= */
 /* COMPONENTS */
 /* ========================= */
@@ -173,9 +177,14 @@ export default function App() {
   );
 
   return (
+
     <ErrorBoundary>
 
       <Router>
+
+        {/* REMONTER EN HAUT À CHAQUE CHANGEMENT DE PAGE */}
+        <ScrollToTop />
+        <SEOManager />
 
         {/* DEV ROUTER DEBUG */}
         {import.meta.env.DEV && (
@@ -183,6 +192,7 @@ export default function App() {
         )}
 
         <Routes>
+
 
           {/* ========================= */}
           {/* ROOT */}
@@ -200,6 +210,10 @@ export default function App() {
           {/* ========================= */}
           {/* PUBLIC */}
           {/* ========================= */}
+          <Route
+            path="/:lang/contact"
+            element={<Contact />}
+          />
 
           {/* HOME */}
           <Route
@@ -331,7 +345,8 @@ export default function App() {
           />
 
         </Routes>
-
+        {/* PIED DE PAGE COMMUN */}
+        <Footer />
       </Router>
 
     </ErrorBoundary>

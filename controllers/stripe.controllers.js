@@ -1,3 +1,4 @@
+
 import Stripe from "stripe";
 import db from "../config/database.js";
 
@@ -5,33 +6,21 @@ import db from "../config/database.js";
 /* STRIPE */
 /* ========================= */
 
-if (
-    !process.env
-        .STRIPE_SECRET_KEY
-) {
-
+if (!process.env.STRIPE_SECRET_KEY) {
     throw new Error(
         "STRIPE_SECRET_KEY manquant"
     );
-
 }
 
-if (
-    !process.env
-        .FRONT_URL
-) {
-
+if (!process.env.FRONT_URL) {
     throw new Error(
         "FRONT_URL manquant"
     );
-
 }
 
-const stripe =
-    new Stripe(
-        process.env
-            .STRIPE_SECRET_KEY
-    );
+const stripe = new Stripe(
+    process.env.STRIPE_SECRET_KEY
+);
 
 /* ========================= */
 /* PRICE MAP */
@@ -42,24 +31,10 @@ const PRICE_MAP = {
     PRO: {
 
         monthly:
-            process.env
-                .STRIPE_PRICE_PRO_MONTHLY,
+            process.env.STRIPE_PRICE_PRO_MONTHLY,
 
         yearly:
-            process.env
-                .STRIPE_PRICE_PRO_YEARLY
-
-    },
-
-    BUSINESS: {
-
-        monthly:
-            process.env
-                .STRIPE_PRICE_BUSINESS_MONTHLY,
-
-        yearly:
-            process.env
-                .STRIPE_PRICE_BUSINESS_YEARLY
+            process.env.STRIPE_PRICE_PRO_YEARLY
 
     }
 
@@ -77,161 +52,81 @@ export const createCheckoutSession =
             const userId =
                 req.user?.id;
 
-            if (
-                !userId
-            ) {
-
-                return res
-                    .status(401)
-                    .json({
-
-                        error:
-                            "Unauthorized"
-
-                    });
-
+            if (!userId) {
+                return res.status(401).json({
+                    error: "Unauthorized"
+                });
             }
 
             let {
-
                 plan,
-
                 isYearly = false
-
             } = req.body;
 
             /* ========================= */
             /* VALIDATE */
             /* ========================= */
 
-            plan =
+            plan = String(plan || "")
+                .trim()
+                .toUpperCase();
 
-                String(
-                    plan || ""
-                )
-
-                    .trim()
-
-                    .toUpperCase();
-
-            isYearly =
-                Boolean(
-                    isYearly
-                );
-
-            if (
-                !plan
-            ) {
-
-                return res
-                    .status(400)
-                    .json({
-
-                        error:
-                            "Missing plan"
-
-                    });
-
+            if (typeof isYearly === "string") {
+                isYearly =
+                    isYearly.trim().toLowerCase() === "true";
+            } else {
+                isYearly = isYearly === true;
             }
 
-            if (
-                !PRICE_MAP[
-                plan
-                ]
-            ) {
+            if (!plan) {
+                return res.status(400).json({
+                    error: "Missing plan"
+                });
+            }
 
-                return res
-                    .status(400)
-                    .json({
-
-                        error:
-                            "Invalid plan"
-
-                    });
-
+            if (!PRICE_MAP[plan]) {
+                return res.status(400).json({
+                    error: "Invalid plan"
+                });
             }
 
             /* ========================= */
             /* USER */
             /* ========================= */
 
-            const user =
+            const user = await db.get(
+                `
+                SELECT
+                    email,
+                    stripe_customer_id,
+                    subscription_status
+                FROM users
+                WHERE id=?
+                LIMIT 1
+                `,
+                [userId]
+            );
 
-                await db.get(
-
-                    `
-
-SELECT
-
-email,
-
-stripe_customer_id,
-
-subscription_status
-
-FROM users
-
-WHERE id=?
-
-LIMIT 1
-
-`,
-
-                    [userId]
-
-                );
-
-            if (
-                !user
-            ) {
-
-                return res
-                    .status(404)
-                    .json({
-
-                        error:
-                            "User not found"
-
-                    });
-
+            if (!user) {
+                return res.status(404).json({
+                    error: "User not found"
+                });
             }
 
-            if (
-                !user.email
-            ) {
-
-                return res
-                    .status(400)
-                    .json({
-
-                        error:
-                            "Missing email"
-
-                    });
-
+            if (!user.email) {
+                return res.status(400).json({
+                    error: "Missing email"
+                });
             }
 
             /* ========================= */
             /* ACTIVE */
             /* ========================= */
 
-            if (
-
-                user
-                    .subscription_status
-                === "active"
-
-            ) {
-
-                return res
-                    .status(400)
-                    .json({
-
-                        error:
-                            "Already subscribed"
-
-                    });
-
+            if (user.subscription_status === "active") {
+                return res.status(400).json({
+                    error: "Already subscribed"
+                });
             }
 
             /* ========================= */
@@ -239,57 +134,30 @@ LIMIT 1
             /* ========================= */
 
             let customerId =
+                user.stripe_customer_id;
 
-                user
-                    .stripe_customer_id;
-
-            if (
-                !customerId
-            ) {
+            if (!customerId) {
 
                 const customer =
+                    await stripe.customers.create({
 
-                    await stripe
-                        .customers
-                        .create({
+                        email: user.email,
 
-                            email:
-                                user.email,
+                        metadata: {
+                            userId: String(userId)
+                        }
 
-                            metadata: {
+                    });
 
-                                userId:
-                                    String(
-                                        userId
-                                    )
-
-                            }
-
-                        });
-
-                customerId =
-                    customer.id;
+                customerId = customer.id;
 
                 await db.run(
-
                     `
-
-UPDATE users
-
-SET stripe_customer_id=?
-
-WHERE id=?
-
-`,
-
-                    [
-
-                        customerId,
-
-                        userId
-
-                    ]
-
+                    UPDATE users
+                    SET stripe_customer_id=?
+                    WHERE id=?
+                    `,
+                    [customerId, userId]
                 );
 
             }
@@ -299,34 +167,14 @@ WHERE id=?
             /* ========================= */
 
             const priceId =
-
                 isYearly
+                    ? PRICE_MAP[plan].yearly
+                    : PRICE_MAP[plan].monthly;
 
-                    ?
-
-                    PRICE_MAP[
-                        plan
-                    ].yearly
-
-                    :
-
-                    PRICE_MAP[
-                        plan
-                    ].monthly;
-
-            if (
-                !priceId
-            ) {
-
-                return res
-                    .status(400)
-                    .json({
-
-                        error:
-                            "Price not configured"
-
-                    });
-
+            if (!priceId) {
+                return res.status(400).json({
+                    error: "Price not configured"
+                });
             }
 
             /* ========================= */
@@ -334,92 +182,60 @@ WHERE id=?
             /* ========================= */
 
             const session =
+                await stripe.checkout.sessions.create(
 
-                await stripe
-                    .checkout
-                    .sessions
-                    .create(
+                    {
 
-                        {
+                        customer: customerId,
 
-                            customer:
-                                customerId,
+                        mode: "subscription",
 
-                            mode:
-                                "subscription",
+                        line_items: [
+                            {
+                                price: priceId,
+                                quantity: 1
+                            }
+                        ],
 
-                            line_items: [
+                        metadata: {
 
-                                {
+                            userId: String(userId),
 
-                                    price:
-                                        priceId,
+                            plan,
 
-                                    quantity: 1
-
-                                }
-
-                            ],
-
-                            metadata: {
-
-                                userId:
-                                    String(
-                                        userId
-                                    ),
-
-                                plan,
-
-                                billing:
-
-                                    isYearly
-
-                                        ?
-
-                                        "yearly"
-
-                                        :
-
-                                        "monthly"
-
-                            },
-
-                            subscription_data: {
-
-                                metadata: {
-
-                                    userId: String(userId),
-
-                                    plan
-
-                                }
-
-                            },
-                            success_url:
-
-                                `${process.env.FRONT_URL}/success?success=true`,
-
-                            cancel_url:
-
-                                `${process.env.FRONT_URL}/pricing?cancel=true`
+                            billing:
+                                isYearly
+                                    ? "yearly"
+                                    : "monthly"
 
                         },
 
-                        {
+                        subscription_data: {
 
-                            idempotencyKey:
+                            metadata: {
+                                userId: String(userId),
+                                plan
+                            }
 
-                                `${userId}-${plan}-${isYearly}`
+                        },
 
-                        }
+                        success_url:
+                            `${process.env.FRONT_URL}/success?success=true`,
 
-                    );
+                        cancel_url:
+                            `${process.env.FRONT_URL}/pricing?cancel=true`
+
+                    },
+
+                    {
+                        idempotencyKey:
+                            `${userId}-${plan}-${isYearly}`
+                    }
+
+                );
 
             return res.json({
-
-                url:
-                    session.url
-
+                url: session.url
             });
 
         }
@@ -427,21 +243,13 @@ WHERE id=?
         catch (error) {
 
             console.error(
-
                 "CHECKOUT:",
-
                 error.message
-
             );
 
-            return res
-                .status(500)
-                .json({
-
-                    error:
-                        "Stripe checkout failed"
-
-                });
+            return res.status(500).json({
+                error: "Stripe checkout failed"
+            });
 
         }
 

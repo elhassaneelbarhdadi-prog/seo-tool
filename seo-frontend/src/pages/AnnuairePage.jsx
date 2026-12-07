@@ -1122,16 +1122,18 @@ export default function AnnuairePage() {
                             </p>
                         </div>
                     ) : profiles.length === 0 ? (
-                        <div className="bg-gray-100 p-8 rounded-xl text-center">
-                            <p className="text-gray-600 mb-4">
-                                Aucun professionnel n'est
-                                encore référencé dans
-                                l'annuaire.
+                        <div className="bg-indigo-50 border border-indigo-100 p-8 rounded-2xl text-center">
+                            <h3 className="text-xl font-bold text-gray-900 mb-3">
+                                Soyez parmi les premiers professionnels référencés sur Referencia SEO !
+                            </h3>
+
+                            <p className="text-gray-600 mb-6 max-w-2xl mx-auto">
+                                Présentez votre activité, vos services et votre entreprise dans notre annuaire professionnel pour développer votre visibilité sur Google.
                             </p>
 
                             <Link
-                                to={`/${lang}/register`}
-                                className="inline-block bg-indigo-600 text-white px-5 py-3 rounded-xl"
+                                to={`/${lang}/referencer-mon-entreprise`}
+                                className="inline-block bg-indigo-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-indigo-700 transition"
                             >
                                 🚀 Référencer mon entreprise
                             </Link>
@@ -1148,56 +1150,69 @@ export default function AnnuairePage() {
                                         )}`;
 
                                     return (
-                                        <div
+                                        <article
                                             key={
                                                 p.id ||
                                                 profileSlug ||
                                                 i
                                             }
-                                            className="bg-white p-6 rounded-xl shadow border border-gray-100"
+                                            className="group h-full bg-white rounded-2xl border border-gray-200 shadow-sm hover:shadow-lg hover:border-indigo-200 transition-all duration-200 overflow-hidden"
                                         >
-                                            <h3 className="font-bold text-xl mb-2">
-                                                <Link
-                                                    to={`/${lang}/annuaire/${profileSlug}`}
-                                                    className="text-indigo-700 hover:underline"
-                                                >
-                                                    {p.name ||
-                                                        "Entreprise"}
-                                                </Link>
-                                            </h3>
+                                            <div className="h-1.5 bg-gradient-to-r from-indigo-600 to-blue-500" />
 
-                                            {p.keyword && (
-                                                <p className="text-sm text-indigo-600 mb-2">
-                                                    🔎{" "}
+                                            <div className="p-6">
+                                                <div className="flex items-start gap-4 mb-5">
+                                                    <div className="w-14 h-14 shrink-0 rounded-2xl bg-indigo-50 text-indigo-700 flex items-center justify-center text-2xl">
+                                                        🏢
+                                                    </div>
+
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600 mb-1">
+                                                            Professionnel référencé
+                                                        </p>
+
+                                                        <h3 className="font-bold text-xl text-gray-900 leading-snug break-words">
+                                                            {p.name || "Entreprise"}
+                                                        </h3>
+                                                    </div>
+                                                </div>
+
+                                                <div className="flex flex-wrap gap-2 mb-4">
+                                                    {p.keyword && (
+                                                        <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 text-indigo-700 px-3 py-1 text-sm font-medium">
+                                                            🔎 {p.keyword}
+                                                        </span>
+                                                    )}
+
+                                                    {p.city && (
+                                                        <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 text-gray-700 px-3 py-1 text-sm">
+                                                            📍 {p.city}
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                {p.description ? (
+                                                    <p className="text-gray-600 leading-relaxed line-clamp-3">
+                                                        {p.description}
+                                                    </p>
+                                                ) : (
+                                                    <p className="text-sm text-gray-400 italic">
+                                                        Présentation de l’entreprise à venir.
+                                                    </p>
+                                                )}
+
+                                                <div className="mt-6 pt-4 border-t border-gray-100">
                                                     <Link
                                                         to={`/${lang}/annuaire/${profileSlug}`}
-                                                        className="hover:underline"
+                                                        className="inline-flex items-center gap-2 text-indigo-700 font-semibold hover:text-indigo-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
+                                                        aria-label={`Découvrir ${p.name || "cette entreprise"}`}
                                                     >
-                                                        {p.keyword}
+                                                        Voir les professionnels de cette activité
+                                                        <span aria-hidden="true">→</span>
                                                     </Link>
-                                                </p>
-                                            )}
-
-                                            {p.city && (
-                                                <p className="text-sm text-gray-500 mb-3">
-                                                    📍{" "}
-                                                    <Link
-                                                        to={`/${lang}/annuaire/${profileSlug}`}
-                                                        className="hover:underline"
-                                                    >
-                                                        {p.city}
-                                                    </Link>
-                                                </p>
-                                            )}
-
-                                            {p.description && (
-                                                <p className="text-gray-700">
-                                                    {
-                                                        p.description
-                                                    }
-                                                </p>
-                                            )}
-                                        </div>
+                                                </div>
+                                            </div>
+                                        </article>
                                     );
                                 }
                             )}
@@ -1679,46 +1694,64 @@ export default function AnnuairePage() {
                                 )}`;
 
                             return (
-                                <div
+                                <article
                                     key={
                                         p.id ||
                                         profileSlug ||
                                         i
                                     }
-                                    className="bg-white p-5 rounded-xl shadow border border-gray-100"
+                                    className="bg-white rounded-2xl border border-gray-200 shadow-sm hover:shadow-lg hover:border-indigo-200 transition-all duration-200 overflow-hidden"
                                 >
-                                    <h3 className="font-semibold text-lg">
-                                        <Link
-                                            to={`/${lang}/annuaire/${profileSlug}`}
-                                            className="text-indigo-700 hover:underline"
-                                        >
-                                            {p.name ||
-                                                "Entreprise"}
-                                        </Link>
-                                    </h3>
+                                    <div className="h-1.5 bg-gradient-to-r from-indigo-600 to-blue-500" />
 
-                                    {p.city && (
-                                        <p className="text-sm text-gray-500 mt-1">
-                                            📍{" "}
-                                            {p.city}
-                                        </p>
-                                    )}
+                                    <div className="p-6">
+                                        <div className="flex items-start gap-4 mb-5">
+                                            <div className="w-14 h-14 shrink-0 rounded-2xl bg-indigo-50 text-indigo-700 flex items-center justify-center text-2xl">
+                                                🏢
+                                            </div>
 
-                                    {p.keyword && (
-                                        <p className="text-sm text-indigo-600 mt-1">
-                                            🔎{" "}
-                                            {p.keyword}
-                                        </p>
-                                    )}
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600 mb-1">
+                                                    Professionnel référencé
+                                                </p>
 
-                                    {p.description && (
-                                        <p className="text-gray-700 mt-3">
-                                            {
-                                                p.description
-                                            }
-                                        </p>
-                                    )}
-                                </div>
+                                                <h3 className="font-bold text-xl text-gray-900 leading-snug break-words">
+                                                    {p.name || "Entreprise"}
+                                                </h3>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex flex-wrap gap-2 mb-4">
+                                            {p.keyword && (
+                                                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 text-indigo-700 px-3 py-1 text-sm font-medium">
+                                                    🔎 {p.keyword}
+                                                </span>
+                                            )}
+
+                                            {p.city && (
+                                                <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 text-gray-700 px-3 py-1 text-sm">
+                                                    📍 {p.city}
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        {p.description ? (
+                                            <p className="text-gray-600 leading-relaxed">
+                                                {p.description}
+                                            </p>
+                                        ) : (
+                                            <p className="text-sm text-gray-400 italic">
+                                                Présentation de l’entreprise à venir.
+                                            </p>
+                                        )}
+
+                                        <div className="mt-6 pt-4 border-t border-gray-100">
+                                            <p className="text-xs text-gray-500">
+                                                Présentation publiée dans l’annuaire Referencia SEO
+                                            </p>
+                                        </div>
+                                    </div>
+                                </article>
                             );
                         }
                     )}

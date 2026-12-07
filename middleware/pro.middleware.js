@@ -8,7 +8,7 @@ const PRO_PLANS =
 
         "PRO",
 
-        "BUSINESS"
+
 
     ]);
 

@@ -1,3 +1,4 @@
+
 /* ========================= */
 /* PLANS */
 /* ========================= */
@@ -46,6 +47,8 @@ export const PLANS = {
 
         features: [
 
+            "120 analyses SEO par mois",
+
             "Analyses SEO avancées",
 
             "Suggestions SEO avancées",
@@ -53,42 +56,6 @@ export const PLANS = {
             "Export CSV",
 
             "Accès lecture annuaire"
-
-        ]
-
-    },
-
-    BUSINESS: {
-
-        key: "BUSINESS",
-
-        name: "BUSINESS",
-
-        limit: null,
-
-        price: 39,
-
-        monthlyPriceId:
-            process.env
-                .STRIPE_PRICE_BUSINESS_MONTHLY,
-
-        yearlyPriceId:
-            process.env
-                .STRIPE_PRICE_BUSINESS_YEARLY,
-
-        features: [
-
-            "Analyses illimitées",
-
-            "Historique complet",
-
-            "Suggestions SEO avancées",
-
-            "Accès annuaire complet",
-
-            "Référencement SEO avec annuaire",
-
-            "Support prioritaire"
 
         ]
 
@@ -159,9 +126,7 @@ export const isPaidPlan = (
 
     return [
 
-        "PRO",
-
-        "BUSINESS"
+        "PRO"
 
     ].includes(
 

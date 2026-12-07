@@ -24,13 +24,11 @@ export default function BusinessProfile() {
         }));
     };
 
-    const isValid = () => {
-        return (
-            form.name.trim() &&
-            form.keyword.trim() &&
-            form.city.trim()
-        );
-    };
+    const isValid = () => (
+        form.name.trim() &&
+        form.keyword.trim() &&
+        form.city.trim()
+    );
 
     const goAnnuaire = () => {
         navigate(`/${currentLang}/dashboard/annuaire`);
@@ -86,9 +84,7 @@ export default function BusinessProfile() {
                 return;
             }
 
-            setError(
-                err?.message || "❌ Une erreur est survenue."
-            );
+            setError(err?.message || "❌ Une erreur est survenue.");
 
         } finally {
             setLoading(false);
@@ -97,126 +93,98 @@ export default function BusinessProfile() {
 
     return (
         <div className="max-w-4xl mx-auto px-6 py-12">
-
             {/* HERO */}
-
             <div className="text-center mb-12">
+                <div className="text-6xl mb-4" aria-hidden="true">🚀</div>
 
-                <div className="text-6xl mb-4">
-                    🚀
-                </div>
-
-                <h1 className="text-5xl font-black mb-4">
-                    Référencez votre entreprise
+                <h1 className="text-4xl md:text-5xl font-black mb-4">
+                    Créez votre fiche professionnelle
                 </h1>
 
                 <p className="text-gray-500 text-lg max-w-2xl mx-auto">
-                    Apparaissez dans notre annuaire SEO,
-                    améliorez votre visibilité sur Google
-                    et obtenez davantage de clients.
+                    Présentez votre entreprise, vos services et votre savoir-faire
+                    dans l’annuaire professionnel Referencia SEO. Une façon simple
+                    de permettre aux internautes de découvrir votre activité.
                 </p>
-
             </div>
 
-            {/* CARD */}
-
-            <div className="bg-white rounded-3xl shadow-xl border p-8">
-
-                {/* ALERTS */}
-
+            {/* FORMULAIRE */}
+            <div className="bg-white rounded-3xl shadow-xl border p-6 md:p-8">
                 {error && (
-                    <div className="bg-red-50 border border-red-200 text-red-600 p-4 rounded-2xl mb-6">
+                    <div role="alert" className="bg-red-50 border border-red-200 text-red-600 p-4 rounded-2xl mb-6">
                         {error}
                     </div>
                 )}
 
                 {success && (
-                    <div className="bg-green-50 border border-green-200 text-green-600 p-4 rounded-2xl mb-6">
+                    <div role="status" className="bg-green-50 border border-green-200 text-green-600 p-4 rounded-2xl mb-6">
                         {success}
                     </div>
                 )}
 
-                {/* FORM */}
-
                 <div className="space-y-6">
-
                     <div>
-                        <label className="block mb-2 font-semibold">
-                            Nom de l'entreprise *
+                        <label htmlFor="name" className="block mb-2 font-semibold">
+                            Nom de l’entreprise *
                         </label>
-
                         <input
                             id="name"
                             name="name"
+                            type="text"
                             value={form.name}
                             onChange={handleChange}
-                            placeholder="Ex : Médecine Traditionnelle Hijama"
-                            className="
-                                w-full
-                                border-2
-                                border-gray-200
-                                rounded-2xl
-                                px-4
-                                py-3
-                                focus:outline-none
-                                focus:border-blue-500
-                            "
+                            placeholder="Ex. : Garage Dupont"
+                            required
+                            maxLength={150}
+                            disabled={loading}
+                            className="w-full border-2 border-gray-200 rounded-2xl px-4 py-3 focus:outline-none focus:border-blue-500 disabled:bg-gray-100"
                         />
                     </div>
 
                     <div>
-                        <label className="block mb-2 font-semibold">
-                            Mot-clé principal *
+                        <label htmlFor="keyword" className="block mb-2 font-semibold">
+                            Votre activité principale *
                         </label>
-
                         <input
                             id="keyword"
                             name="keyword"
+                            type="text"
                             value={form.keyword}
                             onChange={handleChange}
-                            placeholder="Ex : hijama"
-                            className="
-                                w-full
-                                border-2
-                                border-gray-200
-                                rounded-2xl
-                                px-4
-                                py-3
-                                focus:outline-none
-                                focus:border-blue-500
-                            "
+                            placeholder="Ex. : réparation automobile"
+                            required
+                            maxLength={150}
+                            disabled={loading}
+                            className="w-full border-2 border-gray-200 rounded-2xl px-4 py-3 focus:outline-none focus:border-blue-500 disabled:bg-gray-100"
                         />
+                        <p className="text-sm text-gray-500 mt-2">
+                            Indiquez simplement le métier ou le service que vous proposez.
+                        </p>
                     </div>
 
                     <div>
-                        <label className="block mb-2 font-semibold">
+                        <label htmlFor="city" className="block mb-2 font-semibold">
                             Ville *
                         </label>
-
                         <input
                             id="city"
                             name="city"
+                            type="text"
                             value={form.city}
                             onChange={handleChange}
-                            placeholder="Ex : Guesnain"
-                            className="
-                                w-full
-                                border-2
-                                border-gray-200
-                                rounded-2xl
-                                px-4
-                                py-3
-                                focus:outline-none
-                                focus:border-blue-500
-                            "
+                            placeholder="Ex. : Guesnain"
+                            required
+                            maxLength={100}
+                            disabled={loading}
+                            className="w-full border-2 border-gray-200 rounded-2xl px-4 py-3 focus:outline-none focus:border-blue-500 disabled:bg-gray-100"
                         />
                     </div>
 
                     <div>
-                        <label className="block mb-2 font-semibold">
-                            Description
+                        <label htmlFor="description" className="block mb-2 font-semibold">
+                            Présentez votre entreprise
+                            <span className="font-normal text-gray-400"> (facultatif)</span>
                         </label>
-
                         <textarea
                             id="description"
                             name="description"
@@ -224,73 +192,48 @@ export default function BusinessProfile() {
                             value={form.description}
                             onChange={handleChange}
                             placeholder="Décrivez votre activité..."
-                            className="
-                                w-full
-                                border-2
-                                border-gray-200
-                                rounded-2xl
-                                px-4
-                                py-3
-                                resize-none
-                                focus:outline-none
-                                focus:border-blue-500
-                            "
+                            maxLength={1500}
+                            disabled={loading}
+                            aria-describedby="description-help description-count"
+                            className="w-full border-2 border-gray-200 rounded-2xl px-4 py-3 resize-y focus:outline-none focus:border-blue-500 disabled:bg-gray-100"
                         />
-
-                        <div className="text-right text-sm text-gray-400 mt-2">
-                            {form.description.length} caractères
+                        <p id="description-help" className="text-sm text-gray-500 mt-2 leading-relaxed">
+                            Présentez simplement votre métier, vos services, votre expérience
+                            et les villes dans lesquelles vous intervenez. Écrivez avec vos
+                            propres mots : pas besoin de connaître le SEO.
+                        </p>
+                        <div id="description-count" className="text-right text-sm text-gray-400 mt-2" aria-live="polite">
+                            {form.description.length}/1500 caractères
                         </div>
                     </div>
 
-                    {/* INFO PRO */}
-
-                    <div className="
-                        bg-gradient-to-r
-                        from-yellow-50
-                        to-orange-50
-                        border
-                        border-yellow-200
-                        rounded-2xl
-                        p-5
-                    ">
-                        <p className="font-semibold mb-2">
-                            🔒 Réservé aux membres PRO
+                    {/* INFORMATION PRO */}
+                    <div className="bg-gradient-to-r from-yellow-50 to-orange-50 border border-yellow-200 rounded-2xl p-5">
+                        <p className="font-semibold mb-2 text-gray-900">
+                            🔒 Publication incluse dans l’abonnement PRO
                         </p>
-
-                        <p className="text-gray-600 text-sm">
-                            Votre entreprise apparaîtra dans
-                            l'annuaire SEO public et pourra
-                            être trouvée par vos futurs clients.
+                        <p className="text-gray-700 text-sm leading-relaxed">
+                            Avec PRO, vous pouvez publier votre fiche dans l’annuaire
+                            professionnel Referencia SEO. Les internautes pourront consulter
+                            la présentation de votre entreprise et découvrir les services
+                            que vous proposez.
                         </p>
                     </div>
 
-                    {/* BUTTON */}
-
                     <button
+                        type="button"
                         onClick={handleSubmit}
                         disabled={loading}
-                        className="
-                            w-full
-                            bg-blue-600
-                            hover:bg-blue-700
-                            text-white
-                            py-4
-                            rounded-2xl
-                            font-bold
-                            text-lg
-                            transition
-                            disabled:opacity-50
-                        "
+                        className="w-full bg-blue-600 hover:bg-blue-700 text-white py-4 rounded-2xl font-bold text-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                        {loading
-                            ? "⏳ Publication..."
-                            : "🚀 Publier ma fiche"}
+                        {loading ? "⏳ Publication en cours..." : "🚀 Publier ma fiche"}
                     </button>
 
+                    <p className="text-center text-xs text-gray-400">
+                        Les champs marqués d’un * sont obligatoires.
+                    </p>
                 </div>
-
             </div>
-
         </div>
     );
 }

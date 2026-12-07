@@ -1,3 +1,4 @@
+
 import Stripe from "stripe";
 import db from "../config/database.js";
 
@@ -6,19 +7,11 @@ import db from "../config/database.js";
 /* ========================= */
 
 if (!process.env.STRIPE_SECRET_KEY) {
-
-    throw new Error(
-        "STRIPE_SECRET_KEY manquant"
-    );
-
+    throw new Error("STRIPE_SECRET_KEY manquant");
 }
 
 if (!process.env.FRONT_URL) {
-
-    throw new Error(
-        "FRONT_URL manquant"
-    );
-
+    throw new Error("FRONT_URL manquant");
 }
 
 const stripe = new Stripe(
@@ -30,396 +23,190 @@ const stripe = new Stripe(
 /* ========================= */
 
 const PRICE_MAP = {
-
     PRO: {
-
-        monthly:
-            process.env
-                .STRIPE_PRICE_PRO_MONTHLY,
-
-        yearly:
-            process.env
-                .STRIPE_PRICE_PRO_YEARLY
-
-    },
-
-    BUSINESS: {
-
-        monthly:
-            process.env
-                .STRIPE_PRICE_BUSINESS_MONTHLY,
-
-        yearly:
-            process.env
-                .STRIPE_PRICE_BUSINESS_YEARLY
-
+        monthly: process.env.STRIPE_PRICE_PRO_MONTHLY,
+        yearly: process.env.STRIPE_PRICE_PRO_YEARLY
     }
-
 };
 
 /* ========================= */
 /* DEV CHECK */
 /* ========================= */
 
-if (
-    process.env.NODE_ENV
-    === "development"
-) {
+if (process.env.NODE_ENV === "development") {
+    for (const plan of Object.keys(PRICE_MAP)) {
+        const p = PRICE_MAP[plan];
 
-    for (
-        const plan
-        of Object.keys(
-            PRICE_MAP
-        )
-    ) {
-
-        const p =
-            PRICE_MAP[plan];
-
-        if (
-            !p.monthly ||
-            !p.yearly
-        ) {
-
+        if (!p.monthly || !p.yearly) {
             console.warn(
-
                 `⚠️ Stripe price missing: ${plan}`
-
             );
-
         }
-
     }
-
 }
 
 /* ========================= */
 /* CHECKOUT */
 /* ========================= */
 
-export const createCheckout =
-    async (req, res) => {
-
-        try {
-
-            const userId =
-                req.user?.id;
-
-            let {
-
-                plan,
-
-                billing =
-                "monthly"
-
-            } = req.body;
-
-            if (
-                !userId
-            ) {
-
-                return res
-                    .status(401)
-                    .json({
-
-                        error:
-                            "Unauthorized"
-
-                    });
-
-            }
-
-            plan =
-                String(plan)
-                    ?.trim()
-                    ?.toUpperCase();
-
-            billing =
-                String(billing)
-                    ?.trim()
-                    ?.toLowerCase();
-
-            if (
-
-                !["monthly", "yearly"]
-                    .includes(
-                        billing
-                    )
-
-            ) {
-
-                return res
-                    .status(400)
-                    .json({
-
-                        error:
-                            "Invalid billing"
-
-                    });
-
-            }
-
-            if (
-                !PRICE_MAP[plan]
-            ) {
-
-                return res
-                    .status(400)
-                    .json({
-
-                        error:
-                            "Invalid plan"
-
-                    });
-
-            }
-
-            const priceId =
-                PRICE_MAP[
-                plan
-                ][
-                billing
-                ];
-
-            if (
-                !priceId
-            ) {
-
-                return res
-                    .status(400)
-                    .json({
-
-                        error:
-                            "Price missing"
-
-                    });
-
-            }
-
-            /* ========================= */
-            /* USER */
-            /* ========================= */
-
-            const user =
-                await db.get(
-
-                    `
-        SELECT
-
-        email,
-
-        stripe_customer_id
-
-        FROM users
-
-        WHERE id=?
-
-        `,
-
-                    [userId]
-
-                );
-
-            if (
-                !user
-            ) {
-
-                return res
-                    .status(404)
-                    .json({
-
-                        error:
-                            "User not found"
-
-                    });
-
-            }
-
-            if (
-                !user.email
-            ) {
-
-                return res
-                    .status(400)
-                    .json({
-
-                        error:
-                            "Email missing"
-
-                    });
-
-            }
-
-            let customerId =
-                user
-                    .stripe_customer_id;
-
-            /* ========================= */
-            /* CREATE CUSTOMER */
-            /* ========================= */
-
-            if (
-                !customerId
-            ) {
-
-                const customer =
-
-                    await stripe
-                        .customers
-                        .create({
-
-                            email:
-                                user.email,
-
-                            metadata: {
-
-                                userId:
-                                    String(
-                                        userId
-                                    )
-
-                            }
-
-                        });
-
-                customerId =
-                    customer.id;
-
-                await db.run(
-
-                    `
-            UPDATE users
-
-            SET
-            stripe_customer_id=?
-
+export const createCheckout = async (req, res) => {
+    try {
+        const userId = req.user?.id;
+
+        let {
+            plan,
+            billing = "monthly"
+        } = req.body;
+
+        if (!userId) {
+            return res.status(401).json({
+                error: "Unauthorized"
+            });
+        }
+
+        plan = String(plan || "")
+            .trim()
+            .toUpperCase();
+
+        billing = String(billing || "")
+            .trim()
+            .toLowerCase();
+
+        if (!["monthly", "yearly"].includes(billing)) {
+            return res.status(400).json({
+                error: "Invalid billing"
+            });
+        }
+
+        // Seul le forfait PRO est autorisé
+        if (!PRICE_MAP[plan]) {
+            return res.status(400).json({
+                error: "Invalid plan"
+            });
+        }
+
+        const priceId = PRICE_MAP[plan][billing];
+
+        if (!priceId) {
+            return res.status(400).json({
+                error: "Price missing"
+            });
+        }
+
+        /* ========================= */
+        /* USER */
+        /* ========================= */
+
+        const user = await db.get(
+            `
+            SELECT
+                email,
+                stripe_customer_id
+            FROM users
             WHERE id=?
-
             `,
+            [userId]
+        );
 
-                    [
+        if (!user) {
+            return res.status(404).json({
+                error: "User not found"
+            });
+        }
 
-                        customerId,
+        if (!user.email) {
+            return res.status(400).json({
+                error: "Email missing"
+            });
+        }
 
-                        userId
+        let customerId = user.stripe_customer_id;
 
-                    ]
+        /* ========================= */
+        /* CREATE CUSTOMER */
+        /* ========================= */
 
-                );
-
-            }
-
-            /* ========================= */
-            /* SESSION */
-            /* ========================= */
-
-            const session =
-
-                await stripe
-                    .checkout
-                    .sessions
-                    .create({
-
-                        customer:
-                            customerId,
-
-                        mode:
-                            "subscription",
-
-                        line_items: [
-
-                            {
-
-                                price:
-                                    priceId,
-
-                                quantity:
-                                    1
-
-                            }
-
-                        ],
-
-                        metadata: {
-
-                            userId:
-                                String(
-                                    userId
-                                ),
-
-                            plan,
-
-                            billing
-
-                        },
-
-                        subscription_data: {
-
-                            metadata: {
-
-                                userId:
-                                    String(
-                                        userId
-                                    ),
-
-                                plan,
-
-                                billing
-
-                            }
-
-                        },
-
-                        success_url:
-
-                            `${process.env.FRONT_URL}/dashboard?success=true`,
-
-                        cancel_url:
-
-                            `${process.env.FRONT_URL}/pricing?cancel=true`
-
-                    },
-
-                        {
-
-                            idempotencyKey:
-                                `${userId}-${plan}-${billing}`
-
-                        });
-
-            return res.json({
-
-                url:
-                    session.url
-
+        if (!customerId) {
+            const customer = await stripe.customers.create({
+                email: user.email,
+                metadata: {
+                    userId: String(userId)
+                }
             });
 
-        }
+            customerId = customer.id;
 
-        catch (error) {
-
-            console.error(
-
-                "STRIPE ERROR:",
-
-                error.message
-
+            await db.run(
+                `
+                UPDATE users
+                SET stripe_customer_id=?
+                WHERE id=?
+                `,
+                [
+                    customerId,
+                    userId
+                ]
             );
-
-            return res
-                .status(500)
-                .json({
-
-                    error:
-                        "Stripe checkout error"
-
-                });
-
         }
 
-    };/* ========================= */
-/* STRIPE WEBHOOK */
-/* ========================= */
+        /* ========================= */
+        /* SESSION */
+        /* ========================= */
+
+        const session = await stripe.checkout.sessions.create(
+            {
+                customer: customerId,
+
+                mode: "subscription",
+
+                line_items: [
+                    {
+                        price: priceId,
+                        quantity: 1
+                    }
+                ],
+
+                metadata: {
+                    userId: String(userId),
+                    plan,
+                    billing
+                },
+
+                subscription_data: {
+                    metadata: {
+                        userId: String(userId),
+                        plan,
+                        billing
+                    }
+                },
+
+                success_url:
+                    `${process.env.FRONT_URL}/dashboard?success=true`,
+
+                cancel_url:
+                    `${process.env.FRONT_URL}/pricing?cancel=true`
+            },
+            {
+                idempotencyKey:
+                    `${userId}-${plan}-${billing}`
+            }
+        );
+
+        return res.json({
+            url: session.url
+        });
+
+    } catch (error) {
+        console.error(
+            "STRIPE ERROR:",
+            error.message
+        );
+
+        return res.status(500).json({
+            error: "Stripe checkout error"
+        });
+    }
+};
 
 /* ========================= */
 /* STRIPE WEBHOOK */
@@ -451,11 +238,9 @@ export const stripeWebhook = async (req, res) => {
         !!process.env.STRIPE_WEBHOOK_SECRET
     );
 
-    const sig =
-        req.headers["stripe-signature"];
+    const sig = req.headers["stripe-signature"];
 
     if (!process.env.STRIPE_WEBHOOK_SECRET) {
-
         console.error(
             "❌ STRIPE_WEBHOOK_SECRET MISSING"
         );
@@ -468,13 +253,11 @@ export const stripeWebhook = async (req, res) => {
     let event;
 
     try {
-
-        event =
-            stripe.webhooks.constructEvent(
-                req.body,
-                sig,
-                process.env.STRIPE_WEBHOOK_SECRET
-            );
+        event = stripe.webhooks.constructEvent(
+            req.body,
+            sig,
+            process.env.STRIPE_WEBHOOK_SECRET
+        );
 
         console.log(
             "🔥 EVENT:",
@@ -487,7 +270,6 @@ export const stripeWebhook = async (req, res) => {
         );
 
     } catch (err) {
-
         console.error(
             "❌ SIGNATURE ERROR:",
             err.message
@@ -495,60 +277,63 @@ export const stripeWebhook = async (req, res) => {
 
         console.error(err);
 
-        return res
-            .status(400)
-            .send(
-                `Webhook Error: ${err.message}`
-            );
+        return res.status(400).send(
+            `Webhook Error: ${err.message}`
+        );
     }
 
     try {
-
         switch (event.type) {
+
+            /* ========================= */
+            /* CHECKOUT COMPLETED */
+            /* ========================= */
 
             case "checkout.session.completed": {
 
-                const session =
-                    event.data.object;
+                const session = event.data.object;
 
-                const customerId =
-                    session.customer;
+                const customerId = session.customer;
+                const subscriptionId = session.subscription;
+                const plan = session.metadata?.plan;
 
-                const subscriptionId =
-                    session.subscription;
+                // Seul le forfait PRO peut être activé
+                if (plan !== "PRO") {
+                    console.warn(
+                        "⚠️ Abonnement ignoré : forfait non autorisé",
+                        plan
+                    );
 
-                const plan =
-                    session.metadata?.plan || "PRO";
+                    break;
+                }
 
                 await db.run(
                     `
                     UPDATE users
                     SET
-                        plan=?,
+                        plan='PRO',
                         subscription_id=?,
                         subscription_status='active'
                     WHERE stripe_customer_id=?
                     `,
                     [
-                        plan,
                         subscriptionId,
                         customerId
                     ]
                 );
 
-                const updatedUser =
-                    await db.get(
-                        `
-                        SELECT
-                            id,
-                            email,
-                            plan,
-                            subscription_status
-                        FROM users
-                        WHERE stripe_customer_id=?
-                        `,
-                        [customerId]
-                    );
+                const updatedUser = await db.get(
+                    `
+                    SELECT
+                        id,
+                        email,
+                        plan,
+                        subscription_status
+                    FROM users
+                    WHERE stripe_customer_id=?
+                    `,
+                    [customerId]
+                );
 
                 console.log(
                     "✅ CHECKOUT COMPLETED"
@@ -562,13 +347,14 @@ export const stripeWebhook = async (req, res) => {
                 break;
             }
 
+            /* ========================= */
+            /* INVOICE PAID */
+            /* ========================= */
+
             case "invoice.paid": {
 
-                const invoice =
-                    event.data.object;
-
-                const customerId =
-                    invoice.customer;
+                const invoice = event.data.object;
+                const customerId = invoice.customer;
 
                 await db.run(
                     `
@@ -576,6 +362,7 @@ export const stripeWebhook = async (req, res) => {
                     SET
                         subscription_status='active'
                     WHERE stripe_customer_id=?
+                    AND plan='PRO'
                     `,
                     [customerId]
                 );
@@ -587,13 +374,14 @@ export const stripeWebhook = async (req, res) => {
                 break;
             }
 
+            /* ========================= */
+            /* PAYMENT FAILED */
+            /* ========================= */
+
             case "invoice.payment_failed": {
 
-                const invoice =
-                    event.data.object;
-
-                const customerId =
-                    invoice.customer;
+                const invoice = event.data.object;
+                const customerId = invoice.customer;
 
                 await db.run(
                     `
@@ -601,6 +389,7 @@ export const stripeWebhook = async (req, res) => {
                     SET
                         subscription_status='past_due'
                     WHERE stripe_customer_id=?
+                    AND plan='PRO'
                     `,
                     [customerId]
                 );
@@ -612,13 +401,14 @@ export const stripeWebhook = async (req, res) => {
                 break;
             }
 
+            /* ========================= */
+            /* SUBSCRIPTION DELETED */
+            /* ========================= */
+
             case "customer.subscription.deleted": {
 
-                const subscription =
-                    event.data.object;
-
-                const customerId =
-                    subscription.customer;
+                const subscription = event.data.object;
+                const customerId = subscription.customer;
 
                 await db.run(
                     `
@@ -639,6 +429,10 @@ export const stripeWebhook = async (req, res) => {
                 break;
             }
 
+            /* ========================= */
+            /* OTHER EVENTS */
+            /* ========================= */
+
             default:
 
                 console.log(
@@ -652,17 +446,14 @@ export const stripeWebhook = async (req, res) => {
         });
 
     } catch (error) {
-
         console.error(
             "🔥 WEBHOOK ERROR:"
         );
 
         console.error(error);
 
-        return res
-            .status(500)
-            .json({
-                error: "Webhook failed"
-            });
+        return res.status(500).json({
+            error: "Webhook failed"
+        });
     }
 };

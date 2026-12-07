@@ -1,3 +1,4 @@
+
 import express from "express";
 import Stripe from "stripe";
 
@@ -12,33 +13,26 @@ import { PLANS }
 
 import "../config/env.js";
 
-const router =
-    express.Router();
+const router = express.Router();
 
 /* ========================= */
-/* STRIPE */
+/* STRIPE INIT */
 /* ========================= */
 
-if (
-    !process.env.STRIPE_SECRET_KEY
-) {
-
-    throw new Error(
-        "STRIPE_SECRET_KEY missing"
-    );
-
+if (!process.env.STRIPE_SECRET_KEY) {
+    throw new Error("STRIPE_SECRET_KEY missing");
 }
 
-const stripe =
-    new Stripe(
-        process.env.STRIPE_SECRET_KEY
-    );
+const stripe = new Stripe(
+    process.env.STRIPE_SECRET_KEY
+);
 
 const FRONT_URL = process.env.FRONT_URL;
 
 if (!FRONT_URL) {
     throw new Error("FRONT_URL missing");
 }
+
 /* ========================= */
 /* CHECKOUT */
 /* ========================= */
@@ -48,39 +42,23 @@ router.post(
     authMiddleware,
     async (req, res) => {
 
-        console.log("================================");
         console.log("🚀 CHECKOUT ROUTE CALLED");
-        console.log("🚀 METHOD:", req.method);
-        console.log("🚀 URL:", req.originalUrl);
-        console.log("🚀 CONTENT-TYPE:", req.headers["content-type"]);
-        console.log("🚀 HEADERS:", req.headers);
-        console.log("🚀 BODY:", req.body);
-        console.log("================================");
 
         try {
-
             const userId = req.user?.id;
 
-            console.log("🚀 USER ID:", userId);
-            console.log("🚀 USER:", req.user);
-
             if (!userId) {
-
                 return res.status(401).json({
                     success: false,
                     error: "Unauthorized"
                 });
-
             }
 
             if (!req.body) {
-
                 return res.status(400).json({
                     success: false,
-                    error: "Body missing",
-                    contentType: req.headers["content-type"]
+                    error: "Body missing"
                 });
-
             }
 
             let {
@@ -88,109 +66,106 @@ router.post(
                 isYearly = false
             } = req.body;
 
-            console.log("🚀 PLAN RAW:", plan);
-            console.log("🚀 YEARLY RAW:", isYearly);
-
             if (!plan) {
-
                 return res.status(400).json({
                     success: false,
-                    error: "Missing plan",
-                    body: req.body
+                    error: "Missing plan"
                 });
-
             }
+
+            /* ========================= */
+            /* VALIDATION */
+            /* ========================= */
 
             if (typeof isYearly === "string") {
-
                 isYearly =
-                    isYearly === "true";
-
+                    isYearly.trim().toLowerCase() === "true";
+            } else {
+                isYearly = isYearly === true;
             }
 
-            plan =
-                String(plan)
-                    .toUpperCase();
+            plan = String(plan)
+                .trim()
+                .toUpperCase();
 
-            console.log("🚀 PLAN NORMALIZED:", plan);
-            console.log("🚀 YEARLY NORMALIZED:", isYearly);
-
-            const selectedPlan =
-                PLANS[plan];
-
-            console.log(
-                "🚀 SELECTED PLAN:",
-                selectedPlan
-            );
-
-            if (!selectedPlan) {
-
+            // Seul le forfait PRO est autorisé
+            if (plan !== "PRO") {
                 return res.status(400).json({
                     success: false,
                     error: "Invalid plan",
-                    availablePlans: Object.keys(PLANS)
+                    availablePlans: ["PRO"]
                 });
-
             }
 
-            const priceId =
-                isYearly
-                    ? selectedPlan.yearlyPriceId
-                    : selectedPlan.monthlyPriceId;
+            const selectedPlan = PLANS.PRO;
 
-            console.log("🚀 PRICE ID:", priceId);
+            if (!selectedPlan) {
+                return res.status(500).json({
+                    success: false,
+                    error: "PRO plan configuration missing"
+                });
+            }
+
+            const priceId = isYearly
+                ? selectedPlan.yearlyPriceId
+                : selectedPlan.monthlyPriceId;
 
             if (!priceId) {
-
                 return res.status(400).json({
                     success: false,
                     error: "Missing Stripe price"
                 });
-
             }
 
-            const user =
-                await db.get(
-                    `
-                    SELECT
-                        email,
-                        stripe_customer_id,
-                        subscription_status
-                    FROM users
-                    WHERE id=?
-                    LIMIT 1
-                    `,
-                    [userId]
-                );
+            console.log("🚀 PLAN:", plan);
+            console.log("🚀 BILLING:", isYearly ? "yearly" : "monthly");
 
-            console.log("🚀 DB USER:", user);
+            /* ========================= */
+            /* USER */
+            /* ========================= */
+
+            const user = await db.get(
+                `
+                SELECT
+                    email,
+                    stripe_customer_id,
+                    subscription_status
+                FROM users
+                WHERE id=?
+                LIMIT 1
+                `,
+                [userId]
+            );
 
             if (!user) {
-
                 return res.status(404).json({
                     success: false,
                     error: "User not found"
                 });
-
             }
 
-            if (
-                user.subscription_status === "active"
-            ) {
-
+            if (user.subscription_status === "active") {
                 return res.status(400).json({
                     success: false,
                     error: "Already subscribed"
                 });
-
             }
+
+            if (!user.email) {
+                return res.status(400).json({
+                    success: false,
+                    error: "Email missing"
+                });
+            }
+
+            /* ========================= */
+            /* STRIPE CUSTOMER */
+            /* ========================= */
 
             let customerId = null;
 
             try {
-
                 if (user.stripe_customer_id) {
-
                     const existingCustomer =
                         await stripe.customers.retrieve(
                             user.stripe_customer_id
@@ -200,26 +175,19 @@ router.post(
                         existingCustomer &&
                         !existingCustomer.deleted
                     ) {
-
-                        customerId =
-                            existingCustomer.id;
+                        customerId = existingCustomer.id;
 
                         console.log(
                             "✅ Existing Stripe customer:",
                             customerId
                         );
-
                     }
-
                 }
 
             } catch (error) {
-
                 console.log(
                     "⚠️ Invalid Stripe customer detected"
                 );
-
-                console.log(error);
 
                 await db.run(
                     `
@@ -229,27 +197,20 @@ router.post(
                     `,
                     [userId]
                 );
-
             }
 
             if (!customerId) {
-
-                console.log(
-                    "🆕 Creating Stripe customer"
-                );
+                console.log("🆕 Creating Stripe customer");
 
                 const customer =
                     await stripe.customers.create({
-                        email: user.email
+                        email: user.email,
+                        metadata: {
+                            userId: String(userId)
+                        }
                     });
 
-                customerId =
-                    customer.id;
-
-                console.log(
-                    "✅ New customer:",
-                    customerId
-                );
+                customerId = customer.id;
 
                 await db.run(
                     `
@@ -263,12 +224,19 @@ router.post(
                     ]
                 );
 
+                console.log(
+                    "✅ New Stripe customer:",
+                    customerId
+                );
             }
 
-            console.log("🔥 FRONT_URL:", FRONT_URL);
-            console.log("🔥 PLAN:", plan);
-            console.log("🔥 PRICE ID:", priceId);
-            console.log("🔥 YEARLY:", isYearly);
+            /* ========================= */
+            /* CHECKOUT SESSION */
+            /* ========================= */
+
+            const billing = isYearly
+                ? "yearly"
+                : "monthly";
 
             const session =
                 await stripe.checkout.sessions.create({
@@ -277,9 +245,7 @@ router.post(
 
                     customer: customerId,
 
-                    payment_method_types: [
-                        "card"
-                    ],
+                    payment_method_types: ["card"],
 
                     line_items: [
                         {
@@ -290,84 +256,47 @@ router.post(
 
                     metadata: {
                         userId: String(userId),
-                        plan,
-                        billing: isYearly
-                            ? "yearly"
-                            : "monthly"
+                        plan: "PRO",
+                        billing
                     },
 
                     subscription_data: {
                         metadata: {
                             userId: String(userId),
-                            plan
+                            plan: "PRO",
+                            billing
                         }
                     },
 
                     success_url:
-                        `${FRONT_URL}/dashboard`,
+                        `${FRONT_URL}/dashboard?success=true`,
 
                     cancel_url:
-                        `${FRONT_URL}/pricing`
+                        `${FRONT_URL}/pricing?cancel=true`
                 });
 
             console.log(
-                "✅ STRIPE SESSION URL:",
-                session.url
-            );
-
-            console.log(
-                "✅ STRIPE SESSION ID:",
+                "✅ STRIPE SESSION CREATED:",
                 session.id
             );
 
             return res.json({
-
                 success: true,
-
                 url: session.url
-
             });
-        }
 
-        catch (error) {
-
-            console.error("🔥 STRIPE FULL ERROR");
-            console.error(error);
-
-            console.error(
-                "🔥 MESSAGE:",
-                error.message
-            );
-
-            console.error(
-                "🔥 TYPE:",
-                error.type
-            );
-
-            console.error(
-                "🔥 CODE:",
-                error.code
-            );
-
-            console.error(
-                "🔥 STACK:",
-                error.stack
-            );
+        } catch (error) {
+            console.error("🔥 STRIPE CHECKOUT ERROR");
+            console.error(error.message);
 
             return res.status(500).json({
-
                 success: false,
-
-                error:
-                    error.message ||
-                    "Stripe checkout failed"
-
+                error: "Stripe checkout failed"
             });
-
         }
-
     }
 );
+
 /* ========================= */
 /* CUSTOMER PORTAL */
 /* ========================= */
@@ -378,7 +307,6 @@ router.post(
     async (req, res) => {
 
         try {
-
             const user = await db.get(
                 `
                 SELECT
@@ -390,47 +318,35 @@ router.post(
             );
 
             if (!user?.stripe_customer_id) {
-
                 return res.status(400).json({
                     error: "No active subscription"
                 });
-
             }
 
             const session =
                 await stripe.billingPortal.sessions.create({
 
-                    customer:
-                        user.stripe_customer_id,
+                    customer: user.stripe_customer_id,
 
                     return_url:
                         `${FRONT_URL}/pricing`
-
                 });
 
             return res.json({
                 url: session.url
             });
 
-        }
-
-        catch (error) {
-
+        } catch (error) {
             console.error(
-                "🔥 PORTAL ERROR:"
+                "🔥 PORTAL ERROR:",
+                error.message
             );
 
-            console.error(error);
-
             return res.status(500).json({
-
-                error:
-                    "Portal error"
-
+                error: "Portal error"
             });
-
         }
-
     }
 );
+
 export default router;

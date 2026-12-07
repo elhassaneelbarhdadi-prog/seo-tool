@@ -1,8 +1,10 @@
+
 import Stripe from "stripe";
 
 /* ========================= */
 /* 🔐 INIT */
 /* ========================= */
+
 if (!process.env.STRIPE_SECRET_KEY) {
     throw new Error("Missing STRIPE_SECRET_KEY");
 }
@@ -14,15 +16,15 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
 /* ========================= */
 /* 💰 PRICES (ID STRIPE) */
 /* ========================= */
-// 👉 CRÉE CES PRIX DANS STRIPE (IMPORTANT)
+
 const PRICE_IDS = {
     PRO: process.env.STRIPE_PRICE_PRO,
-    BUSINESS: process.env.STRIPE_PRICE_BUSINESS,
 };
 
 /* ========================= */
 /* 🚀 CHECKOUT */
 /* ========================= */
+
 export const createCheckoutSession = async ({
     email,
     userId,
@@ -33,10 +35,19 @@ export const createCheckoutSession = async ({
         throw new Error("Email required");
     }
 
-    const priceId = PRICE_IDS[plan];
+    // Seul le forfait PRO est autorisé
+    const selectedPlan = String(plan)
+        .trim()
+        .toUpperCase();
+
+    if (selectedPlan !== "PRO") {
+        throw new Error("Invalid plan");
+    }
+
+    const priceId = PRICE_IDS.PRO;
 
     if (!priceId) {
-        throw new Error("Invalid plan");
+        throw new Error("Missing PRO Stripe price");
     }
 
     const session = await stripe.checkout.sessions.create({
@@ -55,9 +66,10 @@ export const createCheckoutSession = async ({
         /* ========================= */
         /* 🔥 CRUCIAL POUR WEBHOOK */
         /* ========================= */
+
         metadata: {
-            userId,
-            plan
+            userId: String(userId),
+            plan: "PRO"
         },
 
         success_url: `${process.env.FRONT_URL}/fr/dashboard?success=1`,

@@ -56,7 +56,7 @@ export default function UpgradeModal({ isOpen, onClose }) {
                     </p>
 
                     <ul className="space-y-1">
-                        <li>✓ Analyses illimitées</li>
+                        <li>✓ 120 analyses SEO par mois</li>
                         <li>✓ Génération de niches</li>
                         <li>✓ Suggestions SEO avancées</li>
                     </ul>

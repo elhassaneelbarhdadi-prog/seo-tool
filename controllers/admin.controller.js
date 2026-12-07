@@ -1,3 +1,4 @@
+
 import db from "../config/database.js";
 
 /* ========================= */
@@ -17,7 +18,6 @@ export const getAdminStats = async (
 
         const user =
             await db.get(
-
                 `
                 SELECT
                     id,
@@ -26,9 +26,7 @@ export const getAdminStats = async (
                 FROM users
                 WHERE id=?
                 `,
-
                 [req.user.id]
-
             );
 
         if (
@@ -37,10 +35,7 @@ export const getAdminStats = async (
         ) {
 
             return res.status(403).json({
-
-                error:
-                    "Accès refusé"
-
+                error: "Accès refusé"
             });
 
         }
@@ -51,12 +46,9 @@ export const getAdminStats = async (
 
         const users =
             await db.get(`
-
-            SELECT COUNT(*) as total
-
-            FROM users
-
-        `);
+                SELECT COUNT(*) as total
+                FROM users
+            `);
 
         /* ========================= */
         /* PLANS */
@@ -64,16 +56,12 @@ export const getAdminStats = async (
 
         const plans =
             await db.all(`
-
-            SELECT
-                plan,
-                COUNT(*) as count
-
-            FROM users
-
-            GROUP BY plan
-
-        `);
+                SELECT
+                    plan,
+                    COUNT(*) as count
+                FROM users
+                GROUP BY plan
+            `);
 
         /* ========================= */
         /* ANALYSES */
@@ -81,23 +69,18 @@ export const getAdminStats = async (
 
         const analyses =
             await db.get(`
-
-            SELECT
-                COUNT(*) as total
-
-            FROM keywords
-
-            WHERE deleted=0
-
-            AND strftime(
-                '%Y-%m',
-                created_at
-            ) = strftime(
-                '%Y-%m',
-                'now'
-            )
-
-        `);
+                SELECT
+                    COUNT(*) as total
+                FROM keywords
+                WHERE deleted=0
+                AND strftime(
+                    '%Y-%m',
+                    created_at
+                ) = strftime(
+                    '%Y-%m',
+                    'now'
+                )
+            `);
 
         /* ========================= */
         /* AI */
@@ -105,13 +88,10 @@ export const getAdminStats = async (
 
         const ai =
             await db.get(`
-
-            SELECT
-                COUNT(*) as total
-
-            FROM ai_usage
-
-        `);
+                SELECT
+                    COUNT(*) as total
+                FROM ai_usage
+            `);
 
         /* ========================= */
         /* REVENUE */
@@ -119,29 +99,11 @@ export const getAdminStats = async (
 
         const proUsers =
             plans.find(
-
-                p =>
-                    p.plan === "PRO"
-
+                p => p.plan === "PRO"
             )?.count || 0;
-
-
-        const businessUsers =
-            plans.find(
-
-                p =>
-                    p.plan === "BUSINESS"
-
-            )?.count || 0;
-
 
         const revenue =
-
-            (proUsers * 19)
-
-            +
-
-            (businessUsers * 39);
+            proUsers * 19;
 
         /* ========================= */
         /* RESPONSE */
@@ -163,8 +125,7 @@ export const getAdminStats = async (
             revenue,
 
             generatedAt:
-                new Date()
-                    .toISOString()
+                new Date().toISOString()
 
         });
 
@@ -178,10 +139,7 @@ export const getAdminStats = async (
         );
 
         res.status(500).json({
-
-            error:
-                "Admin error"
-
+            error: "Admin error"
         });
 
     }

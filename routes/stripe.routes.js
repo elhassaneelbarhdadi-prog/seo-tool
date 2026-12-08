@@ -1,4 +1,5 @@
 
+
 import express from "express";
 import Stripe from "stripe";
 
@@ -8,7 +9,7 @@ import { authMiddleware }
 import db
     from "../config/database.js";
 
-import { PLANS }
+import { PLANS, getPriceId }
     from "../config/plans.js";
 
 import "../config/env.js";
@@ -45,6 +46,7 @@ router.post(
         console.log("🚀 CHECKOUT ROUTE CALLED");
 
         try {
+
             const userId = req.user?.id;
 
             if (!userId) {
@@ -63,7 +65,8 @@ router.post(
 
             let {
                 plan,
-                isYearly = false
+                billing,
+                isYearly
             } = req.body;
 
             if (!plan) {
@@ -77,23 +80,47 @@ router.post(
             /* VALIDATION */
             /* ========================= */
 
-            if (typeof isYearly === "string") {
-                isYearly =
-                    isYearly.trim().toLowerCase() === "true";
-            } else {
-                isYearly = isYearly === true;
-            }
-
             plan = String(plan)
                 .trim()
                 .toUpperCase();
 
-            // Seul le forfait PRO est autorisé
             if (plan !== "PRO") {
                 return res.status(400).json({
                     success: false,
                     error: "Invalid plan",
                     availablePlans: ["PRO"]
+                });
+            }
+
+            // Compatibilité avec l'ancien Frontend
+            if (!billing) {
+
+                if (
+                    isYearly === true ||
+                    String(isYearly).toLowerCase() === "true"
+                ) {
+                    billing = "yearly";
+                } else {
+                    billing = "monthly";
+                }
+
+            }
+
+            billing = String(billing)
+                .trim()
+                .toLowerCase();
+
+            const allowedBilling = [
+                "monthly",
+                "quarterly",
+                "yearly"
+            ];
+
+            if (!allowedBilling.includes(billing)) {
+                return res.status(400).json({
+                    success: false,
+                    error: "Invalid billing period",
+                    availableBilling: allowedBilling
                 });
             }
 
@@ -106,19 +133,20 @@ router.post(
                 });
             }
 
-            const priceId = isYearly
-                ? selectedPlan.yearlyPriceId
-                : selectedPlan.monthlyPriceId;
+            const priceId = getPriceId(
+                plan,
+                billing
+            );
 
             if (!priceId) {
                 return res.status(400).json({
                     success: false,
-                    error: "Missing Stripe price"
+                    error: `Missing Stripe price for ${billing}`
                 });
             }
 
             console.log("🚀 PLAN:", plan);
-            console.log("🚀 BILLING:", isYearly ? "yearly" : "monthly");
+            console.log("🚀 BILLING:", billing);
 
             /* ========================= */
             /* USER */
@@ -131,7 +159,7 @@ router.post(
                     stripe_customer_id,
                     subscription_status
                 FROM users
-                WHERE id=?
+                WHERE id = ?
                 LIMIT 1
                 `,
                 [userId]
@@ -165,7 +193,9 @@ router.post(
             let customerId = null;
 
             try {
+
                 if (user.stripe_customer_id) {
+
                     const existingCustomer =
                         await stripe.customers.retrieve(
                             user.stripe_customer_id
@@ -182,9 +212,11 @@ router.post(
                             customerId
                         );
                     }
+
                 }
 
             } catch (error) {
+
                 console.log(
                     "⚠️ Invalid Stripe customer detected"
                 );
@@ -197,9 +229,11 @@ router.post(
                     `,
                     [userId]
                 );
+
             }
 
             if (!customerId) {
+
                 console.log("🆕 Creating Stripe customer");
 
                 const customer =
@@ -215,8 +249,8 @@ router.post(
                 await db.run(
                     `
                     UPDATE users
-                    SET stripe_customer_id=?
-                    WHERE id=?
+                    SET stripe_customer_id = ?
+                    WHERE id = ?
                     `,
                     [
                         customerId,
@@ -228,15 +262,12 @@ router.post(
                     "✅ New Stripe customer:",
                     customerId
                 );
+
             }
 
             /* ========================= */
             /* CHECKOUT SESSION */
             /* ========================= */
-
-            const billing = isYearly
-                ? "yearly"
-                : "monthly";
 
             const session =
                 await stripe.checkout.sessions.create({
@@ -273,6 +304,7 @@ router.post(
 
                     cancel_url:
                         `${FRONT_URL}/pricing?cancel=true`
+
                 });
 
             console.log(
@@ -286,14 +318,20 @@ router.post(
             });
 
         } catch (error) {
-            console.error("🔥 STRIPE CHECKOUT ERROR");
-            console.error(error.message);
+
+            console.error(
+                "🔥 STRIPE CHECKOUT ERROR"
+            );
+
+            console.error(error);
 
             return res.status(500).json({
                 success: false,
                 error: "Stripe checkout failed"
             });
+
         }
+
     }
 );
 
@@ -307,6 +345,7 @@ router.post(
     async (req, res) => {
 
         try {
+
             const user = await db.get(
                 `
                 SELECT
@@ -330,6 +369,7 @@ router.post(
 
                     return_url:
                         `${FRONT_URL}/pricing`
+
                 });
 
             return res.json({
@@ -337,6 +377,7 @@ router.post(
             });
 
         } catch (error) {
+
             console.error(
                 "🔥 PORTAL ERROR:",
                 error.message
@@ -345,7 +386,9 @@ router.post(
             return res.status(500).json({
                 error: "Portal error"
             });
+
         }
+
     }
 );
 

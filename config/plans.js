@@ -38,12 +38,13 @@ export const PLANS = {
         price: 19,
 
         monthlyPriceId:
-            process.env
-                .STRIPE_PRICE_PRO_MONTHLY,
+            process.env.STRIPE_PRICE_PRO_MONTHLY,
+
+        quarterlyPriceId:
+            process.env.STRIPE_PRICE_PRO_QUARTERLY,
 
         yearlyPriceId:
-            process.env
-                .STRIPE_PRICE_PRO_YEARLY,
+            process.env.STRIPE_PRICE_PRO_YEARLY,
 
         features: [
 
@@ -55,7 +56,9 @@ export const PLANS = {
 
             "Export CSV",
 
-            "Accès lecture annuaire"
+            "Accès lecture annuaire",
+
+            "Création d'une fiche professionnelle"
 
         ]
 
@@ -85,16 +88,9 @@ export const getPlan = (
             .trim()
             .toUpperCase();
 
-    if (
-        !VALID_PLANS.includes(
-            upper
-        )
-    ) {
+    if (!VALID_PLANS.includes(upper)) {
 
-        if (
-            process.env.NODE_ENV
-            === "development"
-        ) {
+        if (process.env.NODE_ENV === "development") {
 
             console.warn(
                 "⚠️ Invalid plan:",
@@ -119,20 +115,11 @@ export const isPaidPlan = (
 ) => {
 
     if (!key) {
-
         return false;
-
     }
 
-    return [
-
-        "PRO"
-
-    ].includes(
-
-        String(key)
-            .toUpperCase()
-
+    return ["PRO"].includes(
+        String(key).toUpperCase()
     );
 
 };
@@ -143,37 +130,34 @@ export const isPaidPlan = (
 
 export const getPriceId = (
     plan,
-    isYearly = false
+    billing = "monthly"
 ) => {
 
-    const p =
-        getPlan(plan);
+    const p = getPlan(plan);
 
-    if (
-        !isPaidPlan(
-            p.key
-        )
-    ) {
-
+    if (!isPaidPlan(p.key)) {
         return null;
-
     }
 
-    const priceId =
-        isYearly
-            ? p.yearlyPriceId
-            : p.monthlyPriceId;
+    const priceIds = {
+
+        monthly: p.monthlyPriceId,
+
+        quarterly: p.quarterlyPriceId,
+
+        yearly: p.yearlyPriceId
+
+    };
+
+    const priceId = priceIds[billing];
 
     if (!priceId) {
 
         console.error(
-
-            `❌ Missing Stripe Price ID for ${p.key}`
-
+            `❌ Missing Stripe Price ID for ${p.key} (${billing})`
         );
 
         return null;
-
     }
 
     return priceId;
@@ -184,14 +168,11 @@ export const getPriceId = (
 /* LIMIT */
 /* ========================= */
 
-export const getLimit =
-    (plan) => {
+export const getLimit = (plan) => {
 
-        return getPlan(
-            plan
-        ).limit;
+    return getPlan(plan).limit;
 
-    };
+};
 
 /* ========================= */
 /* LIMIT CHECK */
@@ -202,22 +183,13 @@ export const hasReachedLimit = (
     plan
 ) => {
 
-    const limit =
-        getLimit(plan);
+    const limit = getLimit(plan);
 
-    if (
-        limit === null
-    ) {
-
+    if (limit === null) {
         return false;
-
     }
 
-    return Number(
-        usage
-    ) >= Number(
-        limit
-    );
+    return Number(usage) >= Number(limit);
 
 };
 
@@ -231,32 +203,25 @@ export const serializePlans = () => {
     return Object.fromEntries(
 
         Object.entries(PLANS).map(
-
             ([key, plan]) => [
 
                 key,
 
                 {
 
-                    key:
-                        plan.key,
+                    key: plan.key,
 
-                    name:
-                        plan.name,
+                    name: plan.name,
 
-                    limit:
-                        plan.limit,
+                    limit: plan.limit,
 
-                    price:
-                        plan.price,
+                    price: plan.price,
 
-                    features:
-                        plan.features
+                    features: plan.features
 
                 }
 
             ]
-
         )
 
     );
@@ -267,37 +232,29 @@ export const serializePlans = () => {
 /* DEV CHECK */
 /* ========================= */
 
-if (
-    process.env.NODE_ENV
-    === "development"
-) {
+if (process.env.NODE_ENV === "development") {
 
-    for (
-        const plan
-        of Object.values(
-            PLANS
-        )
-    ) {
+    for (const plan of Object.values(PLANS)) {
 
-        if (
+        if (plan.price > 0) {
 
-            plan.price > 0 &&
+            const requiredPrices = [
 
-            (
+                plan.monthlyPriceId,
 
-                !plan.monthlyPriceId ||
+                plan.quarterlyPriceId,
 
-                !plan.yearlyPriceId
+                plan.yearlyPriceId
 
-            )
+            ];
 
-        ) {
+            if (requiredPrices.some(id => !id)) {
 
-            console.warn(
+                console.warn(
+                    `⚠️ Missing Stripe Price ID for ${plan.key}`
+                );
 
-                `⚠️ Missing Stripe IDs for ${plan.key}`
-
-            );
+            }
 
         }
 

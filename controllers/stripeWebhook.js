@@ -1,4 +1,5 @@
 
+
 import Stripe from "stripe";
 import db from "../config/database.js";
 
@@ -70,6 +71,7 @@ const getPlanFromPrice =
 
         const proPrices = [
             process.env.STRIPE_PRICE_PRO_MONTHLY,
+            process.env.STRIPE_PRICE_PRO_QUARTERLY,
             process.env.STRIPE_PRICE_PRO_YEARLY
         ].filter(Boolean);
 

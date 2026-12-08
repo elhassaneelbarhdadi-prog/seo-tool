@@ -1,4 +1,5 @@
 
+
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { API_BASE } from "../config";
@@ -10,7 +11,7 @@ export default function Pricing() {
     const currentLang = lang || "fr";
 
     const [plans, setPlans] = useState({});
-    const [isYearly, setIsYearly] = useState(false);
+    const [billing, setBilling] = useState("quarterly");
     const [loadingPlan, setLoadingPlan] = useState(null);
 
     const [hasSubscription, setHasSubscription] = useState(false);
@@ -68,7 +69,9 @@ export default function Pricing() {
                 console.error("LOAD ERROR:", err);
 
                 if (isMounted) {
-                    setError("Impossible de charger les offres pour le moment.");
+                    setError(
+                        "Impossible de charger les offres pour le moment."
+                    );
                 }
 
             } finally {
@@ -85,6 +88,35 @@ export default function Pricing() {
         };
 
     }, []);
+
+    /* ========================= */
+    /* PRIX DES FORMULES */
+    /* ========================= */
+
+    const billingOptions = {
+        monthly: {
+            price: 19,
+            label: "19 € / mois",
+            description: "Paiement mensuel",
+            savings: 0
+        },
+
+        quarterly: {
+            price: 50,
+            label: "50 € / 3 mois",
+            description: "Soit 16,67 € par mois",
+            savings: 7
+        },
+
+        yearly: {
+            price: 190,
+            label: "190 € / an",
+            description: "Soit 15,83 € par mois",
+            savings: 38
+        }
+    };
+
+    const selectedBilling = billingOptions[billing];
 
     /* ========================= */
     /* PAIEMENT STRIPE */
@@ -104,21 +136,22 @@ export default function Pricing() {
                 return;
             }
 
-            const billing = isYearly ? "yearly" : "monthly";
+            const res = await fetch(
+                `${API_BASE}/stripe/checkout`,
+                {
+                    method: "POST",
 
-            const res = await fetch(`${API_BASE}/stripe/checkout`, {
-                method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: "Bearer " + token
+                    },
 
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: "Bearer " + token
-                },
-
-                body: JSON.stringify({
-                    plan: planKey,
-                    billing: billing
-                })
-            });
+                    body: JSON.stringify({
+                        plan: planKey,
+                        billing: billing
+                    })
+                }
+            );
 
             const data = await res.json().catch(() => null);
 
@@ -133,17 +166,24 @@ export default function Pricing() {
                     return;
                 }
 
-                setError("Un abonnement est déjà actif sur votre compte.");
+                setError(
+                    "Un abonnement est déjà actif sur votre compte."
+                );
                 return;
             }
 
             if (!res.ok) {
-                setError(data?.error || "Erreur lors de la création du paiement.");
+                setError(
+                    data?.error ||
+                    "Erreur lors de la création du paiement."
+                );
                 return;
             }
 
             if (!data?.url) {
-                setError("Impossible de récupérer le lien de paiement.");
+                setError(
+                    "Impossible de récupérer le lien de paiement."
+                );
                 return;
             }
 
@@ -152,7 +192,9 @@ export default function Pricing() {
         } catch (err) {
             console.error("CHECKOUT ERROR:", err);
 
-            setError("Une erreur est survenue. Veuillez réessayer.");
+            setError(
+                "Une erreur est survenue. Veuillez réessayer."
+            );
 
         } finally {
             setLoadingPlan(null);
@@ -172,18 +214,23 @@ export default function Pricing() {
                 return;
             }
 
-            const res = await fetch(`${API_BASE}/stripe/portal`, {
-                method: "POST",
+            const res = await fetch(
+                `${API_BASE}/stripe/portal`,
+                {
+                    method: "POST",
 
-                headers: {
-                    Authorization: "Bearer " + token
+                    headers: {
+                        Authorization: "Bearer " + token
+                    }
                 }
-            });
+            );
 
             const data = await res.json();
 
             if (!res.ok || !data?.url) {
-                setError("Impossible d'ouvrir la gestion de votre abonnement.");
+                setError(
+                    "Impossible d'ouvrir la gestion de votre abonnement."
+                );
                 return;
             }
 
@@ -191,34 +238,11 @@ export default function Pricing() {
 
         } catch (err) {
             console.error("PORTAL ERROR:", err);
-            setError("Erreur lors de l'ouverture du portail Stripe.");
+
+            setError(
+                "Erreur lors de l'ouverture du portail Stripe."
+            );
         }
-    };
-
-    /* ========================= */
-    /* CALCUL DES PRIX */
-    /* ========================= */
-
-    const getPrice = (plan, key) => {
-        const base = Number(plan?.price) || 0;
-
-        if (!isYearly || key === "FREE") {
-            return base;
-        }
-
-        if (key === "PRO") {
-            return 190;
-        }
-
-        return base * 12;
-    };
-
-    const getSavings = (plan, key) => {
-        if (key !== "PRO") return 0;
-
-        const base = Number(plan?.price) || 0;
-
-        return (base * 12) - 190;
     };
 
     /* ========================= */
@@ -276,33 +300,95 @@ export default function Pricing() {
 
             {/* CHOIX DE FACTURATION */}
 
-            <div className="flex justify-center items-center gap-4 mb-12">
+            <div className="mb-12">
 
-                <span className={!isYearly ? "font-semibold" : "text-gray-400"}>
-                    Mensuel
-                </span>
+                <h2 className="text-center text-xl font-bold mb-6">
+                    Choisissez votre formule PRO
+                </h2>
 
-                <button
-                    type="button"
-                    onClick={() => setIsYearly((value) => !value)}
-                    aria-label="Changer la périodicité de facturation"
-                    className="w-14 h-7 bg-gray-200 rounded-full relative"
-                >
-                    <div
-                        className={`w-6 h-6 bg-purple-600 rounded-full absolute top-0.5 transition ${isYearly ? "left-7" : "left-0.5"
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-4xl mx-auto">
+
+                    <button
+                        type="button"
+                        onClick={() => setBilling("monthly")}
+                        className={`p-5 rounded-xl border-2 transition ${billing === "monthly"
+                            ? "border-indigo-600 bg-indigo-50"
+                            : "border-gray-200 bg-white hover:border-indigo-300"
                             }`}
-                    />
-                </button>
+                    >
+                        <span className="block font-bold text-lg">
+                            Mensuel
+                        </span>
 
-                <span className={isYearly ? "font-semibold" : "text-gray-400"}>
-                    Annuel
-                </span>
+                        <span className="block text-2xl font-black mt-2">
+                            19 €
+                        </span>
 
-                {isYearly && (
-                    <span className="text-green-600 text-sm font-medium">
-                        -16,7 %
-                    </span>
-                )}
+                        <span className="block text-sm text-gray-500 mt-1">
+                            Par mois
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => setBilling("quarterly")}
+                        className={`relative p-5 rounded-xl border-2 transition ${billing === "quarterly"
+                            ? "border-indigo-600 bg-indigo-50"
+                            : "border-gray-200 bg-white hover:border-indigo-300"
+                            }`}
+                    >
+                        <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-green-600 text-white text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap">
+                            RECOMMANDÉ
+                        </span>
+
+                        <span className="block font-bold text-lg">
+                            Trimestriel
+                        </span>
+
+                        <span className="block text-2xl font-black mt-2">
+                            50 €
+                        </span>
+
+                        <span className="block text-sm text-gray-500 mt-1">
+                            Tous les 3 mois
+                        </span>
+
+                        <span className="block text-xs text-green-700 font-semibold mt-2">
+                            Économisez 7 €
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => setBilling("yearly")}
+                        className={`p-5 rounded-xl border-2 transition ${billing === "yearly"
+                            ? "border-indigo-600 bg-indigo-50"
+                            : "border-gray-200 bg-white hover:border-indigo-300"
+                            }`}
+                    >
+                        <span className="block font-bold text-lg">
+                            Annuel
+                        </span>
+
+                        <span className="block text-2xl font-black mt-2">
+                            190 €
+                        </span>
+
+                        <span className="block text-sm text-gray-500 mt-1">
+                            Par an
+                        </span>
+
+                        <span className="block text-xs text-green-700 font-semibold mt-2">
+                            Économisez 38 €
+                        </span>
+                    </button>
+
+                </div>
+
+                <p className="text-center text-sm text-gray-500 mt-5">
+                    Renouvellement automatique selon la formule choisie.
+                    Résiliation possible à tout moment.
+                </p>
 
             </div>
 
@@ -310,10 +396,7 @@ export default function Pricing() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
 
-                {visiblePlans.map(([key, plan]) => {
-
-                    const price = getPrice(plan, key);
-                    const savings = getSavings(plan, key);
+                {visiblePlans.map(([key]) => {
 
                     const isCurrent = userPlan === key;
 
@@ -346,7 +429,7 @@ export default function Pricing() {
                                 {key === "FREE" ? "Découverte" : "PRO"}
                             </h2>
 
-                            {/* DESCRIPTION COMMERCIALE */}
+                            {/* DESCRIPTION */}
 
                             <p className="text-gray-500 text-sm leading-relaxed mb-6">
                                 {key === "FREE"
@@ -358,28 +441,29 @@ export default function Pricing() {
                             {/* PRIX */}
 
                             <div className="text-4xl font-bold mb-2">
-                                {price}€
 
-                                <span className="text-sm font-normal text-gray-500">
-                                    {key === "FREE"
-                                        ? ""
-                                        : isYearly
-                                            ? " / an"
-                                            : " / mois"
-                                    }
-                                </span>
+                                {key === "FREE"
+                                    ? "0 €"
+                                    : `${selectedBilling.price} €`
+                                }
+
+                                {key === "PRO" && (
+                                    <span className="text-sm font-normal text-gray-500">
+                                        {billing === "monthly"
+                                            ? " / mois"
+                                            : billing === "quarterly"
+                                                ? " / 3 mois"
+                                                : " / an"
+                                        }
+                                    </span>
+                                )}
+
                             </div>
 
-                            {isYearly && key === "PRO" && (
-                                <>
-                                    <div className="text-sm text-gray-400 line-through">
-                                        {Number(plan.price) * 12}€ / an
-                                    </div>
-
-                                    <div className="text-green-600 text-sm font-medium mb-4">
-                                        Économisez {savings}€ par an
-                                    </div>
-                                </>
+                            {key === "PRO" && (
+                                <p className="text-sm text-gray-500 mb-6">
+                                    {selectedBilling.description}
+                                </p>
                             )}
 
                             {/* AVANTAGES */}
@@ -429,13 +513,14 @@ export default function Pricing() {
                                         ? "⏳ Chargement..."
                                         : key === "FREE"
                                             ? "Formule gratuite"
-                                            : "Choisir PRO"
+                                            : `Choisir PRO – ${selectedBilling.price} €`
                                 }
                             </button>
 
                             {key === "PRO" && (
                                 <p className="text-xs text-gray-400 text-center mt-4">
-                                    Sans engagement annuel obligatoire pour la formule mensuelle.
+                                    Abonnement renouvelé automatiquement.
+                                    Vous pouvez demander sa résiliation à tout moment.
                                 </p>
                             )}
 
